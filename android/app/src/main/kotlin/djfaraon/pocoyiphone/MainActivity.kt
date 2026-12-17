@@ -72,12 +72,21 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             drawable is AdaptiveIconDrawable
         ) {
-            // Icono adaptativo: fondo + frente a pantalla completa,
-            // el recorte squircle lo hace Flutter como en iOS.
-            drawable.setBounds(0, 0, size, size)
+            // Icono adaptativo: las capas miden 108dp y solo el
+            // centro de 72dp es visible. Se dibuja ampliado para
+            // que ese centro llene el icono, como en iOS; si no,
+            // el icono se ve chiquito dentro de un cuadro.
+            val inset = (size * 0.25).toInt()
+            drawable.setBounds(-inset, -inset, size + inset, size + inset)
             drawable.draw(canvas)
         } else if (drawable is BitmapDrawable && drawable.bitmap != null) {
-            val scaled = Bitmap.createScaledBitmap(drawable.bitmap, size, size, true)
+            // Recorte centrado cuadrado, sin deformar el icono.
+            val src = drawable.bitmap
+            val side = minOf(src.width, src.height)
+            val cropped = Bitmap.createBitmap(
+                src, (src.width - side) / 2, (src.height - side) / 2, side, side
+            )
+            val scaled = Bitmap.createScaledBitmap(cropped, size, size, true)
             canvas.drawBitmap(scaled, 0f, 0f, null)
         } else {
             drawable.setBounds(0, 0, size, size)

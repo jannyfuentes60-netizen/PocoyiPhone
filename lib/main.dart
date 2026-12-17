@@ -79,8 +79,8 @@ class _Wallpaper {
 const _wallpapers = <_Wallpaper>[
   // Azul / morado, el clásico de iPhone.
   _Wallpaper(
-    [Color(0xFF1B2A6B), Color(0xFF0B1030)],
-    [Color(0xFF3D7BFF), Color(0xFF8B5CF6), Color(0xFF22D3EE)],
+    [Color(0xFF10215C), Color(0xFF050914)],
+    [Color(0xFF2F6BFF), Color(0xFF7B4DFF), Color(0xFF00A8E8)],
   ),
   // Naranja / rosa atardecer.
   _Wallpaper(
@@ -113,7 +113,6 @@ class _HomeScreenState extends State<HomeScreen>
   String? _error;
   Set<String> _hidden = {};
   int _wallpaper = 0;
-  bool _bannerDismissed = false;
   bool _isDefaultHome = true;
 
   final _pageController = PageController();
@@ -180,7 +179,6 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() {
       _hidden = (prefs.getStringList('hiddenApps') ?? const []).toSet();
       _wallpaper = prefs.getInt('wallpaper') ?? 0;
-      _bannerDismissed = prefs.getBool('bannerDismissed') ?? false;
     });
   }
 
@@ -188,7 +186,6 @@ class _HomeScreenState extends State<HomeScreen>
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('hiddenApps', _hidden.toList());
     await prefs.setInt('wallpaper', _wallpaper);
-    await prefs.setBool('bannerDismissed', _bannerDismissed);
   }
 
   Future<void> _loadApps() async {
@@ -455,20 +452,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                             ),
                 ),
-                if (!_loading && !_isDefaultHome && !_bannerDismissed)
-                  _DefaultHomeBanner(
-                    onSet: () =>
-                        _channel.invokeMethod<bool>('requestDefaultHome'),
-                    onDismiss: () {
-                      setState(() => _bannerDismissed = true);
-                      _savePrefs();
-                    },
-                  ),
-                _DotsAndSearch(
-                  pageCount: pages.length,
-                  page: _page,
-                  onSearch: _openSpotlight,
-                ),
+                _DotsAndSearch(pageCount: pages.length, page: _page),
                 _Dock(
                   apps: _dockApps,
                   editing: _editing,
@@ -546,8 +530,8 @@ class _HomeScreenState extends State<HomeScreen>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 550),
         curve: Curves.easeOutBack,
-        width: open ? 330 : 122,
-        height: open ? 86 : 34,
+        width: open ? 330 : 118,
+        height: open ? 86 : 32,
         decoration: BoxDecoration(
           color: Colors.black,
           borderRadius: BorderRadius.circular(open ? 42 : 999),
@@ -820,6 +804,8 @@ class _HomeScreenState extends State<HomeScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                item(CupertinoIcons.search, 'Buscar apps', _openSpotlight),
+                const Divider(color: Color(0x33FFFFFF), height: 1, indent: 56),
                 item(CupertinoIcons.photo_on_rectangle, 'Cambiar fondo', () {
                   setState(() =>
                       _wallpaper = (_wallpaper + 1) % _wallpapers.length);
@@ -1013,16 +999,17 @@ class _HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final cellWidth = (width - 44) / 4;
-    final iconSize = (cellWidth * 0.78).clamp(54.0, 66.0);
+    final cellWidth = (width - 40) / 4;
+    final iconSize = (cellWidth * 0.72).clamp(54.0, 62.0);
+    final rows = showWidgets ? 4 : 6;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           if (showWidgets) ...[
             SizedBox(
-              height: 158,
+              height: 150,
               child: Row(
                 children: [
                   Expanded(child: _CalendarWidget(now: now)),
@@ -1031,28 +1018,33 @@ class _HomePage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
           ],
           Expanded(
-            child: GridView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 20,
-                crossAxisSpacing: 8,
-                childAspectRatio: cellWidth / (iconSize + 30),
-              ),
-              itemCount: apps.length,
-              itemBuilder: (context, i) => _AppTile(
-                app: apps[i],
-                iconSize: iconSize,
-                index: i,
-                editing: editing,
-                jiggle: jiggle,
-                onLaunch: onLaunch,
-                onLongPress: onLongPressApp,
-                onHide: onHideApp,
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cellHeight = constraints.maxHeight / rows;
+                return GridView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 0,
+                    crossAxisSpacing: 4,
+                    childAspectRatio: cellWidth / cellHeight,
+                  ),
+                  itemCount: apps.length,
+                  itemBuilder: (context, i) => _AppTile(
+                    app: apps[i],
+                    iconSize: iconSize,
+                    index: i,
+                    editing: editing,
+                    jiggle: jiggle,
+                    onLaunch: onLaunch,
+                    onLongPress: onLongPressApp,
+                    onHide: onHideApp,
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -1122,7 +1114,7 @@ class _ClockWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF101012),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(26),
         boxShadow: const [
           BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, 8)),
@@ -1130,7 +1122,7 @@ class _ClockWidget extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(14),
       child: CustomPaint(
-        painter: _ClockPainter(now),
+        painter: _ClockPainter(now, dark: false),
         size: Size.infinite,
       ),
     );
@@ -1138,15 +1130,16 @@ class _ClockWidget extends StatelessWidget {
 }
 
 class _ClockPainter extends CustomPainter {
-  _ClockPainter(this.now);
+  _ClockPainter(this.now, {this.dark = true});
   final DateTime now;
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) / 2;
     final tickPaint = Paint()
-      ..color = Colors.white
+      ..color = dark ? Colors.white : Colors.black
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < 12; i++) {
       final angle = i * math.pi / 6;
@@ -1171,17 +1164,19 @@ class _ClockPainter extends CustomPainter {
       );
     }
 
+    final handColor = dark ? Colors.white : Colors.black;
     hand(((now.hour % 12) + now.minute / 60) / 12, radius * 0.52, 6,
-        Colors.white);
+        handColor);
     hand((now.minute + now.second / 60) / 60, radius * 0.78, 4.4,
-        Colors.white);
+        handColor);
     hand(now.second / 60, radius * 0.86, 2, const Color(0xFFFF9500));
     canvas.drawCircle(center, 4.5, Paint()..color = const Color(0xFFFF9500));
-    canvas.drawCircle(center, 2, Paint()..color = Colors.black);
+    canvas.drawCircle(center, 2, Paint()..color = dark ? Colors.black : Colors.white);
   }
 
   @override
-  bool shouldRepaint(_ClockPainter old) => old.now.second != now.second;
+  bool shouldRepaint(_ClockPainter old) =>
+      old.now.second != now.second || old.dark != dark;
 }
 
 class _AppIconImage extends StatelessWidget {
@@ -1191,11 +1186,13 @@ class _AppIconImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ios = _iosIcon(app, size);
+    if (ios != null) return ios;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF111114),
         borderRadius: BorderRadius.circular(size * 0.225),
         boxShadow: const [
           BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4)),
@@ -1345,12 +1342,11 @@ class _Dock extends StatelessWidget {
   Widget build(BuildContext context) {
     if (apps.isEmpty) return const SizedBox(height: 96);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: mornyeGlass(
-        radius: 34,
-        premium: true,
+        radius: 32,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1401,7 +1397,7 @@ class _DockIconState extends State<_DockIcon> {
       scale: _pressed ? 0.86 : 1,
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOut,
-      child: _AppIconImage(app: widget.app, size: 62),
+      child: _AppIconImage(app: widget.app, size: 58),
     );
     if (widget.editing) {
       icon = AnimatedBuilder(
@@ -1429,132 +1425,32 @@ class _DockIconState extends State<_DockIcon> {
 }
 
 class _DotsAndSearch extends StatelessWidget {
-  const _DotsAndSearch({
-    required this.pageCount,
-    required this.page,
-    required this.onSearch,
-  });
+  const _DotsAndSearch({required this.pageCount, required this.page});
 
   final int pageCount;
   final int page;
-  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 10),
-      child: Column(
+      padding: const EdgeInsets.only(top: 6, bottom: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < pageCount; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  width: 7,
-                  height: 7,
-                  margin: const EdgeInsets.symmetric(horizontal: 3.5),
-                  decoration: BoxDecoration(
-                    color: i == page
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.45),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          GestureDetector(
-            onTap: onSearch,
-            child: mornyeGlass(
-              radius: 999,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(CupertinoIcons.search,
-                        color: Colors.white, size: 13),
-                    SizedBox(width: 5),
-                    Text(
-                      'Buscar',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
+          for (var i = 0; i < pageCount; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.symmetric(horizontal: 3.5),
+              decoration: BoxDecoration(
+                color: i == page
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.45),
+                shape: BoxShape.circle,
               ),
             ),
-          ),
         ],
-      ),
-    );
-  }
-}
-
-class _DefaultHomeBanner extends StatelessWidget {
-  const _DefaultHomeBanner({required this.onSet, required this.onDismiss});
-  final VoidCallback onSet;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 4),
-      child: mornyeGlass(
-        radius: 999,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 9, 8, 9),
-          child: Row(
-            children: [
-              const Icon(CupertinoIcons.house_fill,
-                  color: Colors.white, size: 18),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'Poner como pantalla de inicio',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: onSet,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Poner',
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: onDismiss,
-                child: const Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(CupertinoIcons.xmark,
-                      color: Color(0xFFC7C7CC), size: 16),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1636,7 +1532,7 @@ class _WallpaperPainter extends CustomPainter {
         Paint()
           ..shader = RadialGradient(
             colors: [
-              color.withValues(alpha: 0.85),
+              color.withValues(alpha: 0.55),
               color.withValues(alpha: 0),
             ],
           ).createShader(Rect.fromCircle(center: center, radius: radius)),
@@ -1660,4 +1556,245 @@ class _WallpaperPainter extends CustomPainter {
   @override
   bool shouldRepaint(_WallpaperPainter old) =>
       old.wallpaper != wallpaper;
+}
+
+/// Iconos estilo iOS dibujados para las apps del sistema: un iPhone
+/// se reconoce por estos iconos, no por los de Android. Las apps de
+/// terceros (WhatsApp, YouTube, TikTok…) conservan su icono real.
+Widget? _iosIcon(AppInfo app, double size) {
+  final pkg = app.packageName.toLowerCase();
+  final label = app.label.toLowerCase();
+  bool matches(List<String> pkgs, List<String> labels) =>
+      pkgs.any(pkg.contains) || labels.any(label.contains);
+
+  Widget tile(List<Color> colors, Widget child) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colors,
+        ),
+        borderRadius: BorderRadius.circular(size * 0.225),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.225),
+        child: Center(child: child),
+      ),
+    );
+  }
+
+  Widget glyph(IconData icon, Color color, [double fraction = 0.52]) =>
+      Icon(icon, color: color, size: size * fraction);
+
+  if (matches(['dialer'], ['teléfono', 'telefono', 'phone'])) {
+    return tile([const Color(0xFF67E05B), const Color(0xFF12C91E)],
+        glyph(CupertinoIcons.phone_fill, Colors.white, 0.5));
+  }
+  if (matches(['chrome', 'firefox', 'brave', 'browser'],
+      ['chrome', 'navegador', 'safari'])) {
+    return tile([Colors.white, const Color(0xFFF2F2F7)],
+        CustomPaint(size: Size.square(size * 0.78), painter: _SafariPainter()));
+  }
+  if (matches(['messaging', 'mms', 'sms'], ['mensajes', 'messages'])) {
+    return tile([const Color(0xFF67E05B), const Color(0xFF12C91E)],
+        glyph(CupertinoIcons.chat_bubble_fill, Colors.white, 0.56));
+  }
+  if (matches(['camera'], ['cámara', 'camara', 'camera'])) {
+    return tile([const Color(0xFFF5F5F7), const Color(0xFFD9D9DE)],
+        glyph(CupertinoIcons.camera_fill, const Color(0xFF3A3A3C), 0.58));
+  }
+  if (matches(['gallery', 'photos', 'sec.android.gallery'],
+      ['galería', 'galeria', 'fotos', 'photos'])) {
+    return tile([Colors.white, const Color(0xFFF2F2F7)],
+        CustomPaint(size: Size.square(size * 0.72), painter: _PhotosPainter()));
+  }
+  if (matches(['deskclock', 'clock'], ['reloj', 'clock'])) {
+    return tile([const Color(0xFF1C1C1E), Colors.black],
+        Padding(
+          padding: EdgeInsets.all(size * 0.1),
+          child: CustomPaint(
+              painter: _ClockPainter(DateTime.now()), size: Size.infinite),
+        ));
+  }
+  if (matches(['settings'], ['ajustes', 'configuración', 'settings'])) {
+    return tile([const Color(0xFFE8E8ED), const Color(0xFFC7C7CC)],
+        glyph(CupertinoIcons.gear_alt_fill, const Color(0xFF48484A), 0.62));
+  }
+  if (matches(['gm', 'gmail', 'email', 'mail'], ['gmail', 'correo', 'mail'])) {
+    return tile([const Color(0xFF3D9BFF), const Color(0xFF0A5CFF)],
+        glyph(CupertinoIcons.envelope_fill, Colors.white, 0.58));
+  }
+  if (matches(['maps'], ['mapas', 'maps'])) {
+    return tile([const Color(0xFFB8E986), const Color(0xFF7ED957)],
+        glyph(CupertinoIcons.location_solid, const Color(0xFFFF3B30), 0.52));
+  }
+  if (matches(['vending', 'finsky'], ['play store'])) {
+    return tile([const Color(0xFF19C2FB), const Color(0xFF1D62F0)],
+        CustomPaint(size: Size.square(size * 0.6), painter: _AppStorePainter()));
+  }
+  if (matches(['calendar'], ['calendario', 'calendar'])) {
+    final now = DateTime.now();
+    return tile(
+      [Colors.white, const Color(0xFFF2F2F7)],
+      Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            _weekdays[now.weekday - 1].substring(0, 3).toUpperCase(),
+            style: TextStyle(
+              color: const Color(0xFFFF3B30),
+              fontSize: size * 0.17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            '${now.day}',
+            style: TextStyle(
+              color: Colors.black,
+              fontSize: size * 0.42,
+              height: 1,
+              fontWeight: FontWeight.w300,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  if (matches(['calculator'], ['calculadora', 'calculator'])) {
+    return tile([const Color(0xFF1C1C1E), Colors.black],
+        glyph(CupertinoIcons.plus_slash_minus, const Color(0xFFFF9500), 0.54));
+  }
+  if (matches(['notes', 'memo'], ['notas', 'notes'])) {
+    return tile(
+      [Colors.white, const Color(0xFFF2F2F7)],
+      Column(
+        children: [
+          Container(height: size * 0.3, color: const Color(0xFFFFD60A)),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.all(size * 0.14),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Container(
+                      height: size * 0.045,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFC7C7CC),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  if (matches(['weather'], ['clima', 'tiempo', 'weather'])) {
+    return tile([const Color(0xFF3D7BFF), const Color(0xFF1D3FBF)],
+        glyph(CupertinoIcons.cloud_sun_fill, Colors.white, 0.6));
+  }
+  if (matches(['documentsui', 'filemanager', 'myfiles'],
+      ['archivos', 'mis archivos', 'files'])) {
+    return tile([Colors.white, const Color(0xFFF2F2F7)],
+        glyph(CupertinoIcons.folder_fill, const Color(0xFF0A84FF), 0.6));
+  }
+  if (matches(['contacts'], ['contactos', 'contacts'])) {
+    return tile([const Color(0xFFB9BDC4), const Color(0xFF8E939B)],
+        glyph(CupertinoIcons.person_fill, Colors.white, 0.62));
+  }
+  return null;
+}
+
+class _SafariPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF19C2FB), Color(0xFF1D62F0)],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
+    );
+    // Aguja de brújula: mitad roja, mitad blanca, en diagonal.
+    final needle = Path()
+      ..moveTo(center.dx + radius * 0.52, center.dy - radius * 0.52)
+      ..lineTo(center.dx + radius * 0.14, center.dy + radius * 0.14)
+      ..lineTo(center.dx - radius * 0.14, center.dy - radius * 0.14)
+      ..close();
+    canvas.drawPath(needle, Paint()..color = const Color(0xFFFF3B30));
+    final tail = Path()
+      ..moveTo(center.dx - radius * 0.52, center.dy + radius * 0.52)
+      ..lineTo(center.dx + radius * 0.14, center.dy + radius * 0.14)
+      ..lineTo(center.dx - radius * 0.14, center.dy - radius * 0.14)
+      ..close();
+    canvas.drawPath(tail, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_SafariPainter old) => false;
+}
+
+class _PhotosPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const colors = [
+      Color(0xFFFF9500), Color(0xFFFFCC00), Color(0xFF34C759),
+      Color(0xFF00C7BE), Color(0xFF0A84FF), Color(0xFFBF5AF2),
+      Color(0xFFFF375F), Color(0xFFFF6482),
+    ];
+    final center = Offset(size.width / 2, size.height / 2);
+    for (var i = 0; i < colors.length; i++) {
+      final angle = i * math.pi / 4;
+      final petalCenter = center +
+          Offset(math.cos(angle), math.sin(angle)) * size.width * 0.24;
+      canvas.save();
+      canvas.translate(petalCenter.dx, petalCenter.dy);
+      canvas.rotate(angle + math.pi / 2);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: size.width * 0.3,
+          height: size.width * 0.52,
+        ),
+        Paint()..color = colors[i].withValues(alpha: 0.75),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PhotosPainter old) => false;
+}
+
+class _AppStorePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = size.width * 0.13
+      ..strokeCap = StrokeCap.round;
+    final w = size.width;
+    final h = size.height;
+    canvas.drawLine(Offset(w * 0.5, h * 0.08), Offset(w * 0.14, h * 0.72), paint);
+    canvas.drawLine(Offset(w * 0.5, h * 0.08), Offset(w * 0.86, h * 0.72), paint);
+    canvas.drawLine(Offset(w * 0.08, h * 0.92), Offset(w * 0.92, h * 0.92), paint);
+    canvas.drawLine(Offset(w * 0.3, h * 0.58), Offset(w * 0.7, h * 0.58), paint);
+  }
+
+  @override
+  bool shouldRepaint(_AppStorePainter old) => false;
 }
